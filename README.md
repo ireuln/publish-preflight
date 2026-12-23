@@ -56,17 +56,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\ds-peak.ps1
 .\check-memory.ps1
 .\check-memory.ps1 -MaxAgentsLines 150 -MaxIndexLines 50
 .\check-memory.ps1 -AgentsFile RULES.md -IndexFile .ai\INDEX.md
+.\check-memory.ps1 -LedgerMaxDays 180
+.\check-memory.ps1 -ShowOrphans
 .\check-memory.ps1 -Strict               # 警告也返回 1，可挂 pre-commit
 ```
 
-检查四项：
+检查六项：
 
-1. 行数预算：`AGENTS.md` 默认 ≤120 行，`INDEX.md` 默认 ≤40 行。
+1. 行数预算：若存在 `tools\checks\memory-budgets.json`，读取其中的 `agents_max_lines` / `index_max_lines` / `tool_version_ledger_max_days`；否则用默认值 150 / 50 / 90。可用 `-MaxAgentsLines` / `-MaxIndexLines` / `-LedgerMaxDays` 覆盖。
 2. 两份文件里所有反引号包裹的路径，在磁盘上真实存在。
 3. `memory\*.md` 中没有任何文件引用的孤立文件（警告，不算错误）。
-4. `tools\*.ps1` 每个都在头部声明了 `# candidates:` 行（流程闸门）。
+4. `tools\*.ps1` 每个都在头部声明了 `# candidates:` 行（流程闸门；没有 `tools\` 目录时不报错）。
+5. 工具版本台账过期：Markdown 表格首列是 `ffmpeg` / `ffprobe` / `pwsh` / `git` / `powershell.exe` / `node` 之一、第 4 列是 `yyyy-MM-dd` 日期的行；超过 `-LedgerMaxDays` 天未复核算错误，日期格式非法算警告。
+6. 悬空的规则编号：定义来自 `AGENTS.md` 的 `**R<sec>.<n>` 与 `memory\规则细则.md` 的 `## R<sec>.<n>`；扫描 `AGENTS.md`、`memory\*.md`、`modes\*.md` 中出现的 `R<sec>.<n>`，未定义算错误。
 
-退出码：`0` 无错误（警告可以有），`1` 有错误。
+退出码：`0` 无错误（警告可以有），`1` 有错误；`-Strict` 下警告也返回 1。
 
 ### 它默认了一组约定
 
@@ -79,14 +83,24 @@ memory\*.md
 tools\*.ps1
 ```
 
-四个参数 `-AgentsFile`、`-IndexFile`、`-MemoryDir`、`-ToolsDir` 可改。反引号路径解析会依次在 `memory\`、`modes\`、`tools\`、`projects\` 下找，其中前两个可用 `-MemoryDir` / `-ToolsDir` 覆盖，`modes` 和 `projects` 是写死的——你的结构不同，改脚本第 75 行那个数组即可。
+四个参数 `-AgentsFile`、`-IndexFile`、`-MemoryDir`、`-ToolsDir` 可改。`-Root` 不传时：若脚本所在目录有 `AGENTS.md` 则用它，否则用其上一级（适配脚本放在仓库根或 `tools\` 下两种布局）。反引号路径解析会依次在 `memory\`、`modes\`、`tools\`、`projects\` 下找，其中 `memory` / `tools` 可用 `-MemoryDir` / `-ToolsDir` 覆盖，`modes` 和 `projects` 是写死的——你的结构不同，改脚本里那个数组即可。
 
 第 4 项（`# candidates:` 声明）是**流程约定**，不是通用规则：它要求每个工具注释里写一句"为什么自己写、不直接用现成的"。不需要就把第 4 项删掉。
+
+> 说明：本地工作区还有 `check-memory-pollution.ps1`、`check-debug-log.py`、`lessons-decay.py` 等个人扩展钩子，含本机路径；当前仓库版本已移除它们，只保留上面六项通用检查。
 
 ### 已知限制
 
 - 仅 Windows PowerShell 5.1 / PowerShell 7。脚本自身保持 ASCII，因为 5.1 会把非 ASCII 源码按 GBK 解码。
 - 会读取被检查的文档（UTF-8），但不会改动任何文件。
+
+## 更新记录
+
+- **2026-12-23**：
+  - `check-memory.ps1` 同步本地较新版本：支持 `tools\checks\memory-budgets.json`、工具版本台账过期检查（`-LedgerMaxDays`）、悬空 `R<sec>.<n>` 引用检查、`-ShowOrphans` / `-Strict`，并保留自定义文件/目录参数。
+  - `check-secrets.ps1` 保留 `-RepoRoot` / `-Quiet`，CLEAN 时补充 Covered / NOT covered / Next 提示，明确“扫描通过不等于可公开”。
+  - `ds-peak.ps1` 经比对已包含 40 天节假日前瞻（修复长假覆盖不足），本轮无改动。
+  - `check-public-docs.ps1` **不并入本仓库**：它是工作区专用工具，源码含个人化措辞规则并标注 LOCAL ONLY，留在本地。
 
 ## ds-peak.ps1
 

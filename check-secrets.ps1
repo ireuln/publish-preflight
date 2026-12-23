@@ -121,5 +121,11 @@ if ($hits -gt 0) {
     Write-Host ("`nFAILED: {0} potential leak(s). Fix before pushing." -f $hits) -ForegroundColor Red
     exit 1
 }
-if (-not $Quiet) { Write-Host 'CLEAN: no sensitive pattern found.' -ForegroundColor Green }
+if (-not $Quiet) {
+    Write-Host 'CLEAN: no sensitive pattern found.' -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Covered:     pattern list + .secret-patterns over tracked/staged files.' -ForegroundColor DarkGray
+    Write-Host 'NOT covered:  new or paraphrased leaks, semantic hints, secrets in files you add after this run.' -ForegroundColor DarkGray
+    Write-Host 'Next:         read the diff you are about to push; CLEAN is not "safe to publish".' -ForegroundColor DarkGray
+}
 exit 0
